@@ -180,6 +180,85 @@ async def get_market_data(symbol: str, interval: str) -> pd.DataFrame:
     _data_cache[key] = (time.monotonic(), frame)
     return frame.copy()
 
+def build_candlestick_chart(data, symbol, interval):
+    data = data.tail(120).copy()
+
+    close = data["Close"]
+    ema9 = close.ewm(span=9, adjust=False).mean()
+    ema21 = close.ewm(span=21, adjust=False).mean()
+    ema50 = close.ewm(span=50, adjust=False).mean()
+
+    fig, ax = plt.subplots(figsize=(13, 7))
+
+    for i, (_, candle) in enumerate(data.iterrows()):
+        open_price = float(candle["Open"])
+        high_price = float(candle["High"])
+        low_price = float(candle["Low"])
+        close_price = float(candle["Close"])
+
+        color = "green" if close_price >= open_price else "red"
+
+        ax.plot(
+            [i, i],
+            [low_price, high_price],
+            color=color,
+            linewidth=1.2
+        )
+
+        body_bottom = min(open_price, close_price)
+        body_height = abs(close_price - open_price)
+
+        if body_height == 0:
+            body_height = max(high_price - low_price, 0.000001) * 0.02
+
+        candle_body = Rectangle(
+            (i - 0.3, body_bottom),
+            0.6,
+            body_height,
+            facecolor=color,
+            edgecolor=color,
+            linewidth=0.8
+        )
+        ax.add_patch(candle_body)
+
+    ax.plot(range(len(data)), ema9, label="EMA 9", linewidth=1.2)
+    ax.plot(range(len(data)), ema21, label="EMA 21", linewidth=1.2)
+    ax.plot(range(len(data)), ema50, label="EMA 50", linewidth=1.5)
+
+    tick_count = min(8, len(data))
+    tick_positions = [
+        int(i) for i in
+        __import__("numpy").linspace(0, len(data) - 1, tick_count)
+    ]
+
+    tick_labels = [
+        data.index[i].strftime("%d %H:%M")
+        for i in tick_positions
+    ]
+
+    ax.set_xticks(tick_positions)
+    ax.set_xticklabels(tick_labels, rotation=30, ha="right")
+
+    ax.set_title(
+        f"SEIRANBOT | {symbol} | {interval}",
+        fontsize=15
+    )
+    ax.set_ylabel("Цена")
+    ax.grid(True, alpha=0.25)
+    ax.legend(loc="upper left")
+    fig.tight_layout()
+
+    buffer = io.BytesIO()
+    fig.savefig(
+        buffer,
+        format="png",
+        dpi=150,
+        bbox_inches="tight"
+    )
+    plt.close(fig)
+
+    buffer.seek(0)
+    return buffer.getvalue()
 
 # ============================================================
 # INDICATORS AND SIGNAL LOGIC
