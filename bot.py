@@ -180,13 +180,18 @@ async def get_market_data(symbol: str, interval: str) -> pd.DataFrame:
     _data_cache[key] = (time.monotonic(), frame)
     return frame.copy()
 
-def build_candlestick_chart(data, symbol, interval):
+
+def build_candlestick_chart(data, symbol, interval, signal_result=None):
     data = data.tail(120).copy()
 
     close = data["Close"]
     ema9 = close.ewm(span=9, adjust=False).mean()
     ema21 = close.ewm(span=21, adjust=False).mean()
     ema50 = close.ewm(span=50, adjust=False).mean()
+
+    signal_result = signal_result or {}
+    signal = signal_result.get("final_signal", "WAIT")
+    levels = signal_result.get("trade_levels")
 
     fig, ax = plt.subplots(figsize=(13, 7))
 
@@ -225,6 +230,75 @@ def build_candlestick_chart(data, symbol, interval):
     ax.plot(range(len(data)), ema21, label="EMA 21", linewidth=1.2)
     ax.plot(range(len(data)), ema50, label="EMA 50", linewidth=1.5)
 
+    last_x = len(data) - 1
+    last_high = float(data["High"].iloc[-1])
+    last_low = float(data["Low"].iloc[-1])
+
+    price_range = float(data["High"].max() - data["Low"].min())
+    marker_offset = max(price_range * 0.06, abs(close.iloc[-1]) * 0.0001)
+
+    if signal == "BUY" and levels:
+        ax.annotate(
+            "BUY",
+            xy=(last_x, last_low),
+            xytext=(last_x, last_low - marker_offset),
+            color="green",
+            fontweight="bold",
+            ha="center",
+            arrowprops={
+                "arrowstyle": "->",
+                "color": "green",
+                "lw": 2
+            }
+        )
+
+    elif signal == "SELL" and levels:
+        ax.annotate(
+            "SELL",
+            xy=(last_x, last_high),
+            xytext=(last_x, last_high + marker_offset),
+            color="red",
+            fontweight="bold",
+            ha="center",
+            arrowprops={
+                "arrowstyle": "->",
+                "color": "red",
+                "lw": 2
+            }
+        )
+
+    else:
+        ax.text(
+            0.99,
+            0.98,
+            "SIGNAL: WAIT",
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+            color="orange",
+            fontweight="bold"
+        )
+
+    if levels:
+        level_settings = [
+            ("ENTRY", "entry", "orange"),
+            ("STOP LOSS", "stop_loss", "red"),
+            ("TP1", "take_profit_1", "green"),
+            ("TP2", "take_profit_2", "green"),
+            ("TP3", "take_profit_3", "green"),
+        ]
+
+        for label, key, color in level_settings:
+            value = float(levels[key])
+            ax.axhline(
+                value,
+                color=color,
+                linestyle="--",
+                linewidth=1,
+                alpha=0.85,
+                label=f"{label}: {_price(value, symbol)}"
+            )
+
     tick_count = min(8, len(data))
     tick_positions = [
         int(i) for i in
@@ -240,12 +314,12 @@ def build_candlestick_chart(data, symbol, interval):
     ax.set_xticklabels(tick_labels, rotation=30, ha="right")
 
     ax.set_title(
-        f"SEIRANBOT | {symbol} | {interval}",
+        f"SEIRANBOT | {symbol} | {interval} | {signal}",
         fontsize=15
     )
     ax.set_ylabel("Цена")
     ax.grid(True, alpha=0.25)
-    ax.legend(loc="upper left")
+    ax.legend(loc="upper left", fontsize=8, ncol=2)
     fig.tight_layout()
 
     buffer = io.BytesIO()
@@ -259,7 +333,8 @@ def build_candlestick_chart(data, symbol, interval):
 
     buffer.seek(0)
     return buffer.getvalue()
-
+    
+        
 # ============================================================
 # INDICATORS AND SIGNAL LOGIC
 # ============================================================
