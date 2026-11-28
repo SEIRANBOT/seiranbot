@@ -876,10 +876,43 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 )
         
     elif text == "🕯 График свечей":
-        await message.reply_text(
-            "🕯 Подключение графика реальных свечей будет следующим этапом."
+        symbol = context.user_data.get("selected_symbol", "EUR/USD")
+        interval = context.user_data.get("selected_interval", "15m")
+
+        status = await message.reply_text(
+            f"⏳ Строю свечной график {symbol}, {interval}..."
         )
 
+        try:
+            data = await get_market_data(symbol, interval)
+
+            chart_image = await asyncio.to_thread(
+                build_candlestick_chart,
+                data,
+                symbol,
+                interval
+            )
+
+            await status.delete()
+
+            await message.reply_photo(
+                photo=io.BytesIO(chart_image),
+                caption=(
+                    f"🕯 SEIRANBOT — ЯПОНСКИЕ СВЕЧИ\n\n"
+                    f"Пара: {symbol}\n"
+                    f"Таймфрейм: {interval}\n"
+                    f"Свечей: {len(data.tail(120))}\n"
+                    f"Источник: Twelve Data (Forex)\n"
+                    f"Индикаторы: EMA 9, EMA 21, EMA 50"
+                )
+            )
+
+        except Exception as exc:
+            logger.exception("Candlestick chart failed")
+            await status.edit_text(
+                f"❌ Не удалось построить график.\n\n{str(exc)[:500]}"
+            )
+            
 def main():
     if not BOT_TOKEN:
         raise RuntimeError("Не задан BOT_TOKEN")
