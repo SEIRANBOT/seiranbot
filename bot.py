@@ -53,8 +53,17 @@ FOREX_SYMBOLS = {
     "EUR/GBP": "EUR/GBP",
     "EUR/JPY": "EUR/JPY",
     "GBP/JPY": "GBP/JPY",
+    "EUR/CHF": "EUR/CHF",
+    "EUR/AUD": "EUR/AUD",
+    "EUR/CAD": "EUR/CAD",
+    "GBP/CHF": "GBP/CHF",
+    "GBP/CAD": "GBP/CAD",
+    "GBP/AUD": "GBP/AUD",
+    "AUD/JPY": "AUD/JPY",
+    "AUD/NZD": "AUD/NZD",
+    "AUD/CAD": "AUD/CAD",
+    "CAD/JPY": "CAD/JPY",
 }
-
 INTERVALS = {
     "1m": "1min",
     "5m": "5min",
