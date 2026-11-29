@@ -915,7 +915,6 @@ async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         await message.reply_text("Наблюдение не было запущено.")
 
-
 async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
@@ -955,7 +954,6 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=symbols_keyboard()
         )
 
-    
     elif data.startswith("pair:"):
         symbol = data.split(":", 1)[1]
         if symbol in FOREX_SYMBOLS:
@@ -1045,6 +1043,22 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"Проверка каждые {POLL_SECONDS // 60} минут."
         )
         
+    elif text == "⏸ Выключить":
+        chat = update.effective_chat
+
+        if not chat or context.job_queue is None:
+            await message.reply_text("❌ Планировщик недоступен.")
+            return
+
+        jobs = context.job_queue.get_jobs_by_name(str(chat.id))
+
+        for job in jobs:
+            job.schedule_removal()
+
+        if jobs:
+            await message.reply_text("⏹ Наблюдение остановлено.")
+        else:
+            await message.reply_text("Наблюдение не было запущено.")      
     elif text == "🎯 Точность":
         await message.reply_text(
             "🎯 Статистика точности будет доступна после накопления результатов сигналов."
