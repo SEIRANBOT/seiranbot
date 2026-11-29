@@ -516,18 +516,37 @@ async def analyze_market(symbol: str, interval: str) -> dict:
     confirmations = []
     errors = []
 
+ Python
+
     for confirmation_interval in confirmation_intervals:
         try:
-            confirmations.append(
-                await analyze_timeframe(symbol, confirmation_interval)
+            confirmation = await analyze_timeframe(
+                symbol, confirmation_interval
             )
+
+            confirmation_freshness, _ = _check_candle_freshness(
+                confirmation["candle_time"], confirmation_interval
+            )
+
+            if confirmation_freshness != "ДАННЫЕ АКТУАЛЬНЫ":
+                errors.append(
+                    f"{confirmation_interval}: {confirmation_freshness}"
+                )
+                logger.warning(
+                    "Stale confirmation data for %s %s: %s",
+                    symbol, confirmation_interval, confirmation_freshness
+                )
+                continue
+
+            confirmations.append(confirmation)
+
         except Exception as exc:
             errors.append(f"{confirmation_interval}: {exc}")
             logger.warning(
                 "Confirmation unavailable for %s %s: %s",
                 symbol, confirmation_interval, exc
             )
-
+            
     primary_signal = primary["technical"]["signal"]
     final_signal = primary_signal
     aligned = 0
