@@ -712,8 +712,6 @@ def main_keyboard():
         resize_keyboard=True,
         is_persistent=True,
     )
-    
-
 
 def symbols_keyboard():
     rows = []
@@ -745,7 +743,6 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=main_keyboard(),
     )
 
-
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text(
         "📚 КОМАНДЫ SEIRANBOT\n\n"
@@ -762,13 +759,28 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=main_keyboard(),
     )
 
-
 async def symbols_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text(
         "💱 ДОСТУПНЫЕ FOREX-ПАРЫ\n\n" + "\n".join(FOREX_SYMBOLS),
         reply_markup=symbols_keyboard(),
     )
 
+def enforce_signal_freshness(result, interval):
+    primary = result["primary"]
+
+    freshness_status, candle_age = _check_candle_freshness(
+        primary["candle_time"],
+        primary.get("interval", interval)
+    )
+
+    result["freshness_status"] = freshness_status
+    result["candle_age_minutes"] = candle_age / 60
+
+    if freshness_status != "ДАННЫЕ АКТУАЛЬНЫ":
+        result["final_signal"] = "WAIT"
+        result["trade_levels"] = None
+
+    return result
 
 async def send_analysis(message, symbol: str, interval: str):
     if symbol not in FOREX_SYMBOLS:
@@ -893,7 +905,6 @@ async def watch_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"Проверка каждые {POLL_SECONDS // 60} минут."
     )
 
-
 async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
     chat = update.effective_chat
@@ -968,8 +979,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if len(parts) == 3 and query.message:
             context.user_data["selected_symbol"] = parts[1]
             context.user_data["selected_interval"] = parts[2]
-            await send_analysis(query.message, parts[1], parts[2])
-    
+            await send_analysis(query.message, parts[1], parts[2])  
 
 async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
