@@ -516,8 +516,6 @@ async def analyze_market(symbol: str, interval: str) -> dict:
     confirmations = []
     errors = []
 
- Python
-
     for confirmation_interval in confirmation_intervals:
         try:
             confirmation = await analyze_timeframe(
