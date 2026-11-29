@@ -442,6 +442,51 @@ async def analyze_timeframe(symbol: str, interval: str) -> dict:
         "candle_time": data.index[-1].to_pydatetime(),
     }
 
+def _forex_market_is_open(now=None):
+    now = now or datetime.now(timezone.utc)
+
+    weekday = now.weekday()
+
+    # Суббота — рынок закрыт
+    if weekday == 5:
+        return False
+
+    # Воскресенье — открытие примерно в 22:00 UTC
+    if weekday == 6:
+        return now.hour >= 22
+
+    # Пятница — закрытие примерно в 22:00 UTC
+    if weekday == 4:
+        return now.hour < 22
+
+    return True
+
+
+def _check_candle_freshness(candle_time, interval):
+    now = datetime.now(timezone.utc)
+
+    if not _forex_market_is_open(now):
+        age = max(0, (now - candle_time).total_seconds())
+        return "РЫНОК ЗАКРЫТ", age
+
+    interval_seconds = {
+        "1m": 60,
+        "5m": 300,
+        "15m": 900,
+        "30m": 1800,
+        "1h": 3600,
+        "4h": 14400,
+        "1d": 86400,
+    }
+
+    seconds = interval_seconds.get(interval, 300)
+    age = max(0, (now - candle_time).total_seconds())
+    max_age = max(seconds * 3, 180)
+
+    if age > max_age:
+        return "УСТАРЕВШИЕ ДАННЫЕ", age
+
+    return "ДАННЫЕ АКТУАЛЬНЫ", age
 
 async def analyze_market(symbol: str, interval: str) -> dict:
     primary = await analyze_timeframe(symbol, interval)
