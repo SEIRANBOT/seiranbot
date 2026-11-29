@@ -388,19 +388,20 @@ def calculate_indicators(data: pd.DataFrame) -> dict:
         "atr": float(atr.iloc[-1]),
     }
 
-
 def technical_analysis(indicators: dict) -> dict:
     score = 0
     reasons = []
     price = indicators["price"]
 
+    # EMA 9 / EMA 21
     if indicators["ema9"] > indicators["ema21"]:
         score += 1
-        reasons.append("EMA 9 выше EMA 21")
+        reasons.append("EMA 9 выше EMA 21 — бычий сигнал")
     elif indicators["ema9"] < indicators["ema21"]:
         score -= 1
-        reasons.append("EMA 9 ниже EMA 21")
+        reasons.append("EMA 9 ниже EMA 21 — медвежий сигнал")
 
+    # Цена относительно EMA 50
     if price > indicators["ema50"]:
         score += 1
         reasons.append("Цена выше EMA 50")
@@ -408,6 +409,7 @@ def technical_analysis(indicators: dict) -> dict:
         score -= 1
         reasons.append("Цена ниже EMA 50")
 
+    # MACD
     if indicators["macd"] > indicators["macd_signal"]:
         score += 1
         reasons.append("MACD подтверждает рост")
@@ -415,21 +417,35 @@ def technical_analysis(indicators: dict) -> dict:
         score -= 1
         reasons.append("MACD подтверждает снижение")
 
+    # RSI — более строгая фильтрация
     rsi = indicators["rsi"]
-    if 50 < rsi < 70:
+
+    if 55 < rsi < 68:
         score += 1
-        reasons.append("RSI поддерживает рост")
-    elif 30 < rsi < 50:
+        reasons.append("RSI подтверждает рост")
+    elif 32 < rsi < 45:
         score -= 1
-        reasons.append("RSI поддерживает снижение")
-    elif rsi >= 70:
-        reasons.append("RSI: зона перекупленности")
-    elif rsi <= 30:
-        reasons.append("RSI: зона перепроданности")
+        reasons.append("RSI подтверждает снижение")
+    elif rsi >= 68:
+        reasons.append("RSI: повышенный риск перекупленности")
+    elif rsi <= 32:
+        reasons.append("RSI: повышенный риск перепроданности")
+    else:
+        reasons.append("RSI: нейтральная зона")
 
-    signal = "BUY" if score >= MIN_SCORE else "SELL" if score <= -MIN_SCORE else "WAIT"
-    return {"signal": signal, "score": score, "reasons": reasons}
+    signal = (
+        "BUY" if score >= MIN_SCORE
+        else "SELL" if score <= -MIN_SCORE
+        else "WAIT"
+    )
 
+    return {
+        "signal": signal,
+        "score": score,
+        "reasons": reasons,
+    }
+
+    
 
 async def analyze_timeframe(symbol: str, interval: str) -> dict:
     data = await get_market_data(symbol, interval)
