@@ -1005,14 +1005,46 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 reply_markup=symbols_keyboard()
             )
 
-    elif text == "⏸ Выключить":
-        await stop_command(update, context)
-
     elif text == "▶️ Включить":
-        await message.reply_text(
-            "Сначала выбери валютную пару и таймфрейм."
+        chat = update.effective_chat
+        symbol = context.user_data.get("selected_symbol")
+        interval = context.user_data.get("selected_interval", "5m")
+
+        if not chat:
+            return
+
+        if not symbol:
+            await message.reply_text("Сначала выбери валютную пару.")
+            return
+
+        if context.job_queue is None:
+            await message.reply_text("❌ Планировщик недоступен.")
+            return
+
+        if symbol not in FOREX_SYMBOLS or interval not in INTERVALS:
+            await message.reply_text("❌ Неверная пара или таймфрейм.")
+            return
+
+        jobs = context.job_queue.get_jobs_by_name(str(chat.id))
+
+        if jobs:
+            await message.reply_text("👁 Наблюдение уже запущено.")
+            return
+
+        context.job_queue.run_repeating(
+            watch_job,
+            interval=POLL_SECONDS,
+            first=1,
+            chat_id=chat.id,
+            name=str(chat.id),
+            data={"symbol": symbol, "interval": interval},
         )
 
+        await message.reply_text(
+            f"👁 Наблюдение включено: {symbol}, {interval}.\n"
+            f"Проверка каждые {POLL_SECONDS // 60} минут."
+        )
+        
     elif text == "🎯 Точность":
         await message.reply_text(
             "🎯 Статистика точности будет доступна после накопления результатов сигналов."
