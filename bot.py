@@ -461,12 +461,30 @@ def _forex_market_is_open(now=None):
 
     return True
 
+def _check_candle_freshness(candle_time, interval, now=None):
+    now = now or datetime.now(timezone.utc)
 
-def _check_candle_freshness(candle_time, interval):
-    now = datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    else:
+        now = now.astimezone(timezone.utc)
+
+    if candle_time is None:
+        return "ВРЕМЯ СВЕЧИ НЕИЗВЕСТНО", 0
+
+    if candle_time.tzinfo is None:
+        candle_time = candle_time.replace(tzinfo=timezone.utc)
+    else:
+        candle_time = candle_time.astimezone(timezone.utc)
+
+    age_seconds = (now - candle_time).total_seconds()
+
+    if age_seconds < -60:
+        return "НЕКОРРЕКТНОЕ ВРЕМЯ СВЕЧИ", 0
+
+    age = max(0, age_seconds)
 
     if not _forex_market_is_open(now):
-        age = max(0, (now - candle_time).total_seconds())
         return "РЫНОК ЗАКРЫТ", age
 
     interval_seconds = {
@@ -480,14 +498,12 @@ def _check_candle_freshness(candle_time, interval):
     }
 
     seconds = interval_seconds.get(interval, 300)
-    age = max(0, (now - candle_time).total_seconds())
     max_age = max(seconds * 3, 180)
 
     if age > max_age:
         return "УСТАРЕВШИЕ ДАННЫЕ", age
 
     return "ДАННЫЕ АКТУАЛЬНЫ", age
-
 
 async def analyze_market(symbol: str, interval: str) -> dict:
     primary = await analyze_timeframe(symbol, interval)
