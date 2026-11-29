@@ -544,7 +544,7 @@ async def analyze_market(symbol: str, interval: str) -> dict:
                 "Confirmation unavailable for %s %s: %s",
                 symbol, confirmation_interval, exc
             )
-            
+    signal_time = datetime.now(timezone.utc)        
     primary_signal = primary["technical"]["signal"]
     final_signal = primary_signal
     aligned = 0
