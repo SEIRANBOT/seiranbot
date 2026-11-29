@@ -1002,7 +1002,7 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"{candle_time.strftime('%Y-%m-%d %H:%M')}\n\n"
     
             "✅ Данные получены успешно."
-        )
+            )
             
         except Exception as exc:
             logger.exception("Twelve Data connection check failed")
