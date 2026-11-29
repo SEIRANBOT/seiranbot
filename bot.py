@@ -594,6 +594,7 @@ async def analyze_market(symbol: str, interval: str) -> dict:
         "aligned": aligned,
         "opposing": opposing,
         "trade_levels": levels,
+        "signal_time": signal_time,
         "freshness_status": freshness_status,
         "candle_age_minutes": candle_age / 60,
     }
