@@ -488,19 +488,29 @@ def _check_candle_freshness(candle_time, interval):
 
     return "ДАННЫЕ АКТУАЛЬНЫ", age
 
+
 async def analyze_market(symbol: str, interval: str) -> dict:
     primary = await analyze_timeframe(symbol, interval)
+
+    freshness_status, candle_age = _check_candle_freshness(
+        primary["candle_time"], interval
+    )
+
     confirmation_intervals = CONFIRMATION_INTERVALS.get(interval, [])
     confirmations = []
     errors = []
 
-    # Sequential requests are intentional: they reduce bursts against the free API quota.
     for confirmation_interval in confirmation_intervals:
         try:
-            confirmations.append(await analyze_timeframe(symbol, confirmation_interval))
+            confirmations.append(
+                await analyze_timeframe(symbol, confirmation_interval)
+            )
         except Exception as exc:
             errors.append(f"{confirmation_interval}: {exc}")
-            logger.warning("Confirmation unavailable for %s %s: %s", symbol, confirmation_interval, exc)
+            logger.warning(
+                "Confirmation unavailable for %s %s: %s",
+                symbol, confirmation_interval, exc
+            )
 
     primary_signal = primary["technical"]["signal"]
     final_signal = primary_signal
@@ -514,14 +524,18 @@ async def analyze_market(symbol: str, interval: str) -> dict:
                 aligned += 1
             elif signal in ("BUY", "SELL"):
                 opposing += 1
-        # If no higher timeframe confirms, or any higher timeframe strongly disagrees, stand aside.
+
         if aligned == 0 or opposing > 0 or errors:
             final_signal = "WAIT"
+
+    if freshness_status != "ДАННЫЕ АКТУАЛЬНЫ":
+        final_signal = "WAIT"
 
     indicators = primary["indicators"]
     entry = indicators["price"]
     atr = indicators["atr"]
     levels = None
+
     if final_signal == "BUY":
         levels = {
             "entry": entry,
@@ -547,8 +561,9 @@ async def analyze_market(symbol: str, interval: str) -> dict:
         "aligned": aligned,
         "opposing": opposing,
         "trade_levels": levels,
+        "freshness_status": freshness_status,
+        "candle_age_minutes": candle_age / 60,
     }
-
 
 def _price(value: float, symbol: str) -> str:
     decimals = 3 if symbol.endswith("/JPY") else 5
