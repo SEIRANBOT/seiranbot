@@ -623,6 +623,7 @@ def format_market_message(result: dict) -> str:
         f"Статус данных: {result.get('freshness_status', 'НЕ ПРОВЕРЕН')}",
         f"Возраст свечи: {result.get('candle_age_minutes', 0):.1f} мин",
         f"Время сигнала UTC: {result['signal_time'].strftime('%Y-%m-%d %H:%M:%S')}",
+        f"Актуальность сигнала: {'АКТУАЛЕН' if result.get('freshness_status') == 'ДАННЫЕ АКТУАЛЬНЫ' else 'НЕАКТУАЛЕН — НЕ ИСПОЛЬЗОВАТЬ'}",
         f"{emoji} ИТОГОВЫЙ СИГНАЛ: {signal}",
         f"Технический балл: {technical['score']} из 4",
         "",
