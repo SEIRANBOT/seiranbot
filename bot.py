@@ -1006,26 +1006,26 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "💱 Выбери валютную пару:",
             reply_markup=symbols_keyboard()
         )
-
+    
     elif text == "📊 Сигнал" or text == "🔎 Анализ рынка":
-        await message.reply_text(
-            "📊 Выбери валютную пару для анализа:",
-            reply_markup=symbols_keyboard()
-        )
-
-    elif text == "⏱ Таймфрейм":
         symbol = context.user_data.get("selected_symbol")
-        if symbol:
+        interval = context.user_data.get("selected_interval")
+
+        if symbol and interval:
+            await send_analysis(message, symbol, interval)
+
+        elif symbol:
             await message.reply_text(
                 f"⏱ Выбери таймфрейм для {symbol}:",
                 reply_markup=intervals_keyboard(symbol)
             )
+
         else:
             await message.reply_text(
-                "Сначала выбери валютную пару:",
+                "📊 Выбери валютную пару для анализа:",
                 reply_markup=symbols_keyboard()
             )
-
+            
     elif text == "▶️ Включить":
         chat = update.effective_chat
         symbol = context.user_data.get("selected_symbol")
