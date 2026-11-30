@@ -237,7 +237,7 @@ def build_candlestick_chart(data, symbol, interval, signal_result=None):
     price_range = float(data["High"].max() - data["Low"].min())
     marker_offset = max(price_range * 0.06, abs(close.iloc[-1]) * 0.0001)
 
-    if signal == "BUY" and levels:
+    if signal == "BUY":
         ax.annotate(
             "BUY",
             xy=(last_x, last_low),
@@ -252,7 +252,7 @@ def build_candlestick_chart(data, symbol, interval, signal_result=None):
             }
         )
 
-    elif signal == "SELL" and levels:
+    elif signal == "SELL":
         ax.annotate(
             "SELL",
             xy=(last_x, last_high),
