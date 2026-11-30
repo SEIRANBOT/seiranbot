@@ -443,12 +443,15 @@ def technical_analysis(indicators: dict) -> dict:
         "signal": signal,
         "score": score,
         "reasons": reasons,
-    }
+    }  
 
-    
-
-async def analyze_timeframe(symbol: str, interval: str) -> dict:
-    data = await get_market_data(symbol, interval)
+async def analyze_timeframe(
+    symbol: str,
+    interval: str,
+    data: pd.DataFrame = None
+) -> dict:
+    if data is None:
+        data = await get_market_data(symbol, interval)
     indicators = calculate_indicators(data)
     return {
         "symbol": symbol,
