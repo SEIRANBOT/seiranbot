@@ -39,11 +39,34 @@ CACHE_TTL_SECONDS = max(15, int(os.getenv("CACHE_TTL_SECONDS", "120")))
 REQUEST_TIMEOUT = max(5, int(os.getenv("REQUEST_TIMEOUT", "20")))
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+
+class TelegramTokenFilter(logging.Filter):
+    def filter(self, record):
+        message = record.getMessage()
+
+        if "bot" in message and "/bot" in message:
+            import re
+            message = re.sub(
+                r"/bot[0-9]+:[A-Za-z0-9_-]+",
+                "/bot[СКРЫТ]",
+                message
+            )
+            record.msg = message
+            record.args = ()
+
+        return True
+
+
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
+
 logger = logging.getLogger("SEIRANBOT")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+for handler in logging.getLogger().handlers:
+    handler.addFilter(TelegramTokenFilter())
 
 # Twelve Data uses slash-separated currency pairs.
 FOREX_SYMBOLS = {
