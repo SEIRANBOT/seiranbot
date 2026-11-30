@@ -1141,7 +1141,7 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"⏳ Строю свечной график {symbol}, {interval}..."
         )
 
- try:
+        try:
             data = await get_market_data(symbol, interval)
             analysis_result = await analyze_market(
                 symbol, interval, primary_data=data
