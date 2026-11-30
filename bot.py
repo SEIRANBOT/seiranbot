@@ -1,4 +1,4 @@
-import os
+ґimport os
 import json
 import time
 import asyncio
@@ -524,8 +524,16 @@ def _check_candle_freshness(candle_time, interval, now=None):
 
     return "ДАННЫЕ АКТУАЛЬНЫ", age
 
-async def analyze_market(symbol: str, interval: str) -> dict:
-    primary = await analyze_timeframe(symbol, interval)
+async def analyze_market(
+    symbol: str,
+    interval: str,
+    primary_data: pd.DataFrame = None
+) -> dict:
+    primary = await analyze_timeframe(
+        symbol,
+        interval,
+        primary_data
+    )
 
     freshness_status, candle_age = _check_candle_freshness(
         primary["candle_time"], interval
@@ -563,7 +571,8 @@ async def analyze_market(symbol: str, interval: str) -> dict:
                 "Confirmation unavailable for %s %s: %s",
                 symbol, confirmation_interval, exc
             )
-    signal_time = datetime.now(timezone.utc)        
+
+    signal_time = datetime.now(timezone.utc)
     primary_signal = primary["technical"]["signal"]
     final_signal = primary_signal
     aligned = 0
@@ -617,6 +626,7 @@ async def analyze_market(symbol: str, interval: str) -> dict:
         "freshness_status": freshness_status,
         "candle_age_minutes": candle_age / 60,
     }
+    
 
 def _price(value: float, symbol: str) -> str:
     decimals = 3 if symbol.endswith("/JPY") else 5
