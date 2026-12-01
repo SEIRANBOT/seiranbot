@@ -737,18 +737,16 @@ def format_market_message(result: dict) -> str:
 def main_keyboard():
     return ReplyKeyboardMarkup(
         [
-            ["💱 Пары", "🎯 Точность"],
-            ["⏱ Таймфрейм", "⌛ Экспирация"],
+            ["💱 Пары", "⏱ Таймфрейм"],
+            ["📊 Онлайн-анализ"],
             ["▶️ Включить", "⏸ Выключить"],
-            ["📂 Активы", "💹 Торговля"],
-            ["📡 Связь", "📊 Сигнал"],
-            ["🕯 График свечей"],
-            ["🔎 Анализ рынка"],
+            ["🎯 Точность"],
         ],
         resize_keyboard=True,
         is_persistent=True,
     )
-
+    
+    
 def symbols_keyboard():
     rows = []
     symbols = list(FOREX_SYMBOLS)
