@@ -1112,21 +1112,6 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await message.reply_text(
             "⌛ Сейчас основной период анализа — выбранный таймфрейм. Настройку экспирации добавим отдельно."
         )
-
-    elif text == "💹 Торговля":
-        await message.reply_text(
-            "💹 Режим ручной торговли. Бот анализирует рынок и не открывает сделки самостоятельно."
-        )
-
-    elif text == "📡 Связь":
-        symbol = context.user_data.get("selected_symbol", "EUR/USD")
-        interval = context.user_data.get("selected_interval", "5m")
-        
-        status = await message.reply_text(
-            "⏳ Проверяю соединение с Twelve Data...\n"
-            f"Пара: {symbol}\n"
-            f"Таймфрейм: {interval}"
-        )
     
         try:
             data = await asyncio.to_thread(
