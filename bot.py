@@ -1029,65 +1029,42 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=symbols_keyboard()
         )
 
+    elif text == "⏱ Таймфрейм":
+        symbol = context.user_data.get("selected_symbol")
+
+        if symbol:
+            await message.reply_text(
+                f"⏱ Выбери таймфрейм для {symbol}:",
+                reply_markup=intervals_keyboard(symbol)
+            )
+        else:
+            await message.reply_text(
+                "Сначала выбери валютную пару.",
+                reply_markup=symbols_keyboard()
+            )
+
     elif text == "📊 Онлайн-анализ":
         symbol = context.user_data.get("selected_symbol")
         interval = context.user_data.get("selected_interval")
 
         if symbol and interval:
             await send_analysis(message, symbol, interval)
-
         elif symbol:
             await message.reply_text(
                 f"⏱ Выбери таймфрейм для {symbol}:",
                 reply_markup=intervals_keyboard(symbol)
             )
-
         else:
             await message.reply_text(
-                "📊 Выбери валютную пару для анализа:",
+                "📊 Сначала выбери валютную пару:",
                 reply_markup=symbols_keyboard()
             )
-            
+
     elif text == "▶️ Включить":
-        chat = update.effective_chat
-        symbol = context.user_data.get("selected_symbol")
-        interval = context.user_data.get("selected_interval", "5m")
-
-        if not chat:
-            return
-
-        if not symbol:
-            await message.reply_text("Сначала выбери валютную пару.")
-            return
-
-        if context.job_queue is None:
-            await message.reply_text("❌ Планировщик недоступен.")
-            return
-
-        if symbol not in FOREX_SYMBOLS or interval not in INTERVALS:
-            await message.reply_text("❌ Неверная пара или таймфрейм.")
-            return
-
-        jobs = context.job_queue.get_jobs_by_name(str(chat.id))
-
-        if jobs:
-            await message.reply_text("👁 Наблюдение уже запущено.")
-            return
-
-        context.job_queue.run_repeating(
-            watch_job,
-            interval=POLL_SECONDS,
-            first=1,
-            chat_id=chat.id,
-            name=str(chat.id),
-            data={"symbol": symbol, "interval": interval},
-        )
-
         await message.reply_text(
-            f"👁 Наблюдение включено: {symbol}, {interval}.\n"
-            f"Проверка каждые {POLL_SECONDS // 60} минут."
+            "Сначала выбери пару и таймфрейм. Затем можно включить наблюдение."
         )
-        
+
     elif text == "⏸ Выключить":
         chat = update.effective_chat
 
@@ -1096,14 +1073,14 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
 
         jobs = context.job_queue.get_jobs_by_name(str(chat.id))
-
         for job in jobs:
             job.schedule_removal()
 
-        if jobs:
-            await message.reply_text("⏹ Наблюдение остановлено.")
-        else:
-            await message.reply_text("Наблюдение не было запущено.")      
+        await message.reply_text(
+            "⏹ Наблюдение остановлено." if jobs
+            else "Наблюдение не было запущено."
+        )
+
     elif text == "🎯 Точность":
         await message.reply_text(
             "🎯 Статистика точности будет доступна после накопления результатов сигналов."
