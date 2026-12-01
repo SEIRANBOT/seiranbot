@@ -816,21 +816,36 @@ def enforce_signal_freshness(result, interval):
 
     return result
 
+
 async def send_analysis(message, symbol: str, interval: str):
     if symbol not in FOREX_SYMBOLS:
-        await message.reply_text("Эта валютная пара не входит в список SEIRANBOT. Выбери пару из меню /symbols.")
-        return
-    if interval not in INTERVALS:
-        await message.reply_text("Неверный таймфрейм. Доступны: " + ", ".join(INTERVALS))
+        await message.reply_text(
+            "Эта валютная пара не входит в список SEIRANBOT. Выбери пару из меню /symbols."
+        )
         return
 
-    status = await message.reply_text(f"⏳ Получаю котировки Twelve Data: {symbol}, {interval}...")
+    if interval not in INTERVALS:
+        await message.reply_text(
+            "Неверный таймфрейм. Доступны: " + ", ".join(INTERVALS)
+        )
+        return
+
+    status = await message.reply_text(
+        f"⏳ Получаю котировки Twelve Data: {symbol}, {interval}..."
+    )
+
     try:
         result = await analyze_market(symbol, interval)
+
+        result = enforce_signal_freshness(result, interval)
+
         await status.edit_text(format_market_message(result))
+
     except Exception as exc:
         logger.exception("Analysis failed for %s %s", symbol, interval)
-        await status.edit_text(f"❌ Не удалось получить сигнал.\n\n{exc}")
+        await status.edit_text(
+            f"❌ Не удалось получить сигнал.\n\n{exc}"
+        )
 
 
 async def signal_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
