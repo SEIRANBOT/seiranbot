@@ -463,11 +463,13 @@ def technical_analysis(indicators: dict) -> dict:
     )
 
     return {
-        "signal": signal,
-        "score": score,
-        "reasons": reasons,
-    }  
-
+        "symbol": symbol,
+        "interval": interval,
+        "indicators": indicators,
+        "technical": technical_analysis(indicators),
+        "candle_time": data.index[-1].to_pydatetime(),
+        "data": data.tail(120).copy(),
+        }
 async def analyze_timeframe(
     symbol: str,
     interval: str,
