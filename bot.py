@@ -1015,6 +1015,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data["selected_interval"] = parts[2]
             await send_analysis(query.message, parts[1], parts[2])  
 
+
 async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
     if not message or not message.text:
@@ -1022,13 +1023,13 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     text = message.text.strip()
 
-    if text == "💱 Пары" or text == "📂 Активы":
+    if text == "💱 Пары":
         await message.reply_text(
             "💱 Выбери валютную пару:",
             reply_markup=symbols_keyboard()
         )
-    
-        elif text == "📊 Онлайн-анализ":
+
+    elif text == "📊 Онлайн-анализ":
         symbol = context.user_data.get("selected_symbol")
         interval = context.user_data.get("selected_interval")
 
