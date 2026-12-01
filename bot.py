@@ -880,17 +880,20 @@ async def watch_job(context: ContextTypes.DEFAULT_TYPE):
 
     try:
         result = await analyze_market(symbol, interval)
+
+        result = enforce_signal_freshness(result, interval)
+
         await context.bot.send_message(
             chat_id=chat_id,
             text=format_market_message(result)
         )
+
     except Exception as exc:
         logger.exception("Watch failed for %s", symbol)
         await context.bot.send_message(
             chat_id=chat_id,
             text=f"⚠️ Ошибка наблюдения {symbol}: {str(exc)[:1000]}"
-        )
-
+        )      
 
 async def watch_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
