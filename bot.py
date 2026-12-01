@@ -919,16 +919,31 @@ async def send_analysis(message, symbol: str, interval: str):
 
     try:
         result = await analyze_market(symbol, interval)
-
         result = enforce_signal_freshness(result, interval)
 
-        await status.edit_text(format_market_message(result))
+        chart_image = await asyncio.to_thread(
+            build_candlestick_chart,
+            result["primary"]["data"],
+            symbol,
+            interval,
+            result
+        )
+
+        caption = format_market_message(result)
+
+        await status.delete()
+
+        await message.reply_photo(
+            photo=io.BytesIO(chart_image),
+            caption=caption
+        )
 
     except Exception as exc:
         logger.exception("Analysis failed for %s %s", symbol, interval)
         await status.edit_text(
-            f"❌ Не удалось получить сигнал.\n\n{exc}"
+            f"❌ Не удалось получить сигнал.\n\n{str(exc)[:1000]}"
         )
+        
 
 async def signal_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args:
