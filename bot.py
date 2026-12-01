@@ -1028,7 +1028,7 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=symbols_keyboard()
         )
     
-    elif text == "📊 Сигнал" or text == "🔎 Анализ рынка":
+        elif text == "📊 Онлайн-анализ":
         symbol = context.user_data.get("selected_symbol")
         interval = context.user_data.get("selected_interval")
 
