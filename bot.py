@@ -462,14 +462,6 @@ def technical_analysis(indicators: dict) -> dict:
         else "WAIT"
     )
 
-    return {
-        "symbol": symbol,
-        "interval": interval,
-        "indicators": indicators,
-        "technical": technical_analysis(indicators),
-        "candle_time": data.index[-1].to_pydatetime(),
-        "data": data.tail(120).copy(),
-        }
 async def analyze_timeframe(
     symbol: str,
     interval: str,
@@ -484,7 +476,96 @@ async def analyze_timeframe(
         "indicators": indicators,
         "technical": technical_analysis(indicators),
         "candle_time": data.index[-1].to_pydatetime(),
+        "data": data.tail(120).copy(),
     }
+
+def create_live_chart(result: dict) -> io.BytesIO:
+    data = result["primary"]["data"].tail(120).copy()
+    signal = result["final_signal"]
+    symbol = result["primary"]["symbol"]
+    interval = result["primary"]["interval"]
+
+    fig, ax = plt.subplots(figsize=(12, 6))
+    width = 0.6
+
+    for i, (_, candle) in enumerate(data.iterrows()):
+        open_price = float(candle["Open"])
+        high_price = float(candle["High"])
+        low_price = float(candle["Low"])
+        close_price = float(candle["Close"])
+
+        rising = close_price >= open_price
+        color = "green" if rising else "red"
+
+        ax.plot(
+            [i, i],
+            [low_price, high_price],
+            color=color,
+            linewidth=1
+        )
+
+        body_bottom = min(open_price, close_price)
+        body_height = abs(close_price - open_price)
+
+        if body_height == 0:
+            body_height = (high_price - low_price) * 0.01
+
+        ax.add_patch(
+            Rectangle(
+                (i - width / 2, body_bottom),
+                width,
+                body_height,
+                facecolor=color,
+                edgecolor=color
+            )
+        )
+
+    close_series = data["Close"]
+
+    for period, color in [(9, "blue"), (21, "orange"), (50, "purple")]:
+        ema = close_series.ewm(span=period, adjust=False).mean()
+        ax.plot(
+            range(len(data)),
+            ema,
+            label=f"EMA {period}",
+            linewidth=1.2,
+            color=color
+        )
+
+    last_price = float(data["Close"].iloc[-1])
+
+    if signal == "BUY":
+        arrow = "BUY ↑"
+        arrow_color = "green"
+    elif signal == "SELL":
+        arrow = "SELL ↓"
+        arrow_color = "red"
+    else:
+        arrow = "WAIT ⏸"
+        arrow_color = "orange"
+
+    ax.set_title(
+        f"SEIRANBOT LIVE | {symbol} | {interval}\n"
+        f"{arrow} | Цена: {_price(last_price, symbol)}",
+        color=arrow_color,
+        fontsize=13
+    )
+
+    ax.set_ylabel("Цена")
+    ax.grid(True, alpha=0.25)
+    ax.legend(loc="upper left")
+    ax.set_xlim(-1, len(data))
+
+    fig.autofmt_xdate()
+    fig.tight_layout()
+
+    image_buffer = io.BytesIO()
+    fig.savefig(image_buffer, format="png", dpi=130)
+    image_buffer.seek(0)
+    plt.close(fig)
+
+    return image_buffer
+
 
 def _forex_market_is_open(now=None):
     now = now or datetime.now(timezone.utc)
