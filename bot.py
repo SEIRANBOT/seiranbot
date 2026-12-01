@@ -847,7 +847,6 @@ async def send_analysis(message, symbol: str, interval: str):
             f"❌ Не удалось получить сигнал.\n\n{exc}"
         )
 
-
 async def signal_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args:
         await update.effective_message.reply_text("Пример: /signal EUR/USD 5m")
@@ -858,27 +857,48 @@ async def signal_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def run_scan(message):
-    status = await message.reply_text(f"⏳ Сканирую {SCAN_LIMIT} Forex-пары на таймфрейме 5m. Это займёт некоторое время...")
+    status = await message.reply_text(
+        f"⏳ Сканирую {SCAN_LIMIT} Forex-пары на таймфрейме 5m. Это займёт некоторое время..."
+    )
+
     results = []
+
     for symbol in list(FOREX_SYMBOLS)[:SCAN_LIMIT]:
         try:
             result = await analyze_market(symbol, "5m")
-            results.append((symbol, result["final_signal"], result["primary"]["technical"]["score"]))
+            result = enforce_signal_freshness(result, "5m")
+
+            results.append((
+                symbol,
+                result["final_signal"],
+                result["primary"]["technical"]["score"]
+            ))
+
         except Exception as exc:
             logger.warning("Scan failed for %s: %s", symbol, exc)
             results.append((symbol, "ERROR", str(exc)[:90]))
+
         await asyncio.sleep(1.0)
 
-    lines = ["🔎 SEIRANBOT — FOREX СКАНИРОВАНИЕ", "", "Таймфрейм: 5m"]
+    lines = [
+        "🔎 SEIRANBOT — FOREX СКАНИРОВАНИЕ",
+        "",
+        "Таймфрейм: 5m"
+    ]
+
     for symbol, signal, score in results:
         if signal == "ERROR":
             lines.append(f"{symbol}: ❌ {score}")
         else:
             emoji = {"BUY": "🟢", "SELL": "🔴", "WAIT": "🟡"}[signal]
             lines.append(f"{emoji} {symbol}: {signal} (балл {score}/4)")
-    lines.extend(["", "Источник: Twelve Data. Сигналы не гарантируют прибыль."])
-    await status.edit_text("\n".join(lines))
 
+    lines.extend([
+        "",
+        "Источник: Twelve Data. Сигналы не гарантируют прибыль."
+    ])
+
+    await status.edit_text("\n".join(lines))
 
 async def scan_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await run_scan(update.effective_message)
