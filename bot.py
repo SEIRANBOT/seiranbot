@@ -456,11 +456,19 @@ def technical_analysis(indicators: dict) -> dict:
     else:
         reasons.append("RSI: нейтральная зона")
 
+    
     signal = (
         "BUY" if score >= MIN_SCORE
         else "SELL" if score <= -MIN_SCORE
         else "WAIT"
     )
+
+    return {
+        "score": score,
+        "signal": signal,
+        "reasons": reasons,
+        "price": price,
+    }
 
 async def analyze_timeframe(
     symbol: str,
