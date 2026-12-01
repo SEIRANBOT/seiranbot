@@ -1001,6 +1001,8 @@ async def run_scan(message):
 async def scan_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await run_scan(update.effective_message)
 
+
+
 async def watch_job(context: ContextTypes.DEFAULT_TYPE):
     job = context.job
     if job is None or job.chat_id is None:
@@ -1013,21 +1015,55 @@ async def watch_job(context: ContextTypes.DEFAULT_TYPE):
 
     try:
         result = await analyze_market(symbol, interval)
-
         result = enforce_signal_freshness(result, interval)
 
-        await context.bot.send_message(
-            chat_id=chat_id,
-            text=format_market_message(result)
+        chart_image = await asyncio.to_thread(
+            build_candlestick_chart,
+            result["primary"]["data"],
+            symbol,
+            interval,
+            result
         )
+
+        caption = format_market_message(result)
+        message_id = data.get("message_id")
+
+        if message_id:
+            try:
+                await context.bot.edit_message_media(
+                    chat_id=chat_id,
+                    message_id=message_id,
+                    media=InputMediaPhoto(
+                        media=io.BytesIO(chart_image),
+                        caption=caption
+                    )
+                )
+            except Exception:
+                logger.warning(
+                    "Could not update chart message for %s; sending a new one",
+                    symbol
+                )
+                sent_message = await context.bot.send_photo(
+                    chat_id=chat_id,
+                    photo=io.BytesIO(chart_image),
+                    caption=caption
+                )
+                data["message_id"] = sent_message.message_id
+        else:
+            sent_message = await context.bot.send_photo(
+                chat_id=chat_id,
+                photo=io.BytesIO(chart_image),
+                caption=caption
+            )
+            data["message_id"] = sent_message.message_id
 
     except Exception as exc:
         logger.exception("Watch failed for %s", symbol)
         await context.bot.send_message(
             chat_id=chat_id,
             text=f"⚠️ Ошибка наблюдения {symbol}: {str(exc)[:1000]}"
-        )      
-
+        )
+        
 async def watch_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
     chat = update.effective_chat
