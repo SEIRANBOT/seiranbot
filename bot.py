@@ -1302,37 +1302,45 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "🎯 Статистика точности будет доступна после накопления результатов сигналов."
         )
 
+
     elif text == "⌛ Экспирация":
         await message.reply_text(
             "⌛ Сейчас основной период анализа — выбранный таймфрейм. Настройку экспирации добавим отдельно."
         )
-    
+
+    elif text == "📡 Связь":
+        symbol = context.user_data.get("selected_symbol", "EUR/USD")
+        interval = context.user_data.get("selected_interval", "15m")
+
+        status = await message.reply_text(
+            "⏳ Проверяю связь с Twelve Data..."
+        )
+
         try:
-            data = await asyncio.to_thread(
-                _fetch_twelve_data, symbol, interval
-            )
+            data = await get_market_data(symbol, interval)
 
             latest_price = float(data["Close"].iloc[-1])
             candle_time = data.index[-1]
+
             await status.edit_text(
                 "🟢 СВЯЗЬ С TWELVE DATA РАБОТАЕТ\n\n"
                 f"Пара: {symbol}\n"
-            f"Таймфрейм: {interval}\n"
-            f"Последняя цена: {_price(latest_price, symbol)}\n"
-            f"Последняя свеча UTC: "
-            f"{candle_time.strftime('%Y-%m-%d %H:%M')}\n\n"
-    
-            "✅ Данные получены успешно."
+                f"Таймфрейм: {interval}\n"
+                f"Последняя цена: {_price(latest_price, symbol)}\n"
+                f"Последняя свеча UTC: "
+                f"{candle_time.strftime('%Y-%m-%d %H:%M')}\n\n"
+                "✅ Данные получены успешно."
             )
-            
+
         except Exception as exc:
             logger.exception("Twelve Data connection check failed")
 
             await status.edit_text(
                 "🔴 ОШИБКА СОЕДИНЕНИЯ С TWELVE DATA\n\n"
                 f"Причина: {str(exc)[:500]}"
-            ) 
-        
+            )
+
+    
     elif text == "🕯 График свечей":
         symbol = context.user_data.get("selected_symbol", "EUR/USD")
         interval = context.user_data.get("selected_interval", "15m")
