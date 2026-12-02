@@ -489,11 +489,23 @@ async def analyze_timeframe(
 
 def create_live_chart(result: dict) -> io.BytesIO:
     data = result["primary"]["data"].tail(120).copy()
+
+    if data.empty:
+        raise RuntimeError("Нет данных для построения графика.")
+
     signal = result["final_signal"]
     symbol = result["primary"]["symbol"]
     interval = result["primary"]["interval"]
+    levels = result.get("trade_levels")
 
-    fig, ax = plt.subplots(figsize=(12, 6))
+    fig, ax = plt.subplots(figsize=(13, 7))
+
+    background = "#101820"
+    text_color = "#E6EDF3"
+
+    fig.patch.set_facecolor(background)
+    ax.set_facecolor(background)
+
     width = 0.6
 
     for i, (_, candle) in enumerate(data.iterrows()):
@@ -503,77 +515,222 @@ def create_live_chart(result: dict) -> io.BytesIO:
         close_price = float(candle["Close"])
 
         rising = close_price >= open_price
-        color = "green" if rising else "red"
+        candle_color = "#20C997" if rising else "#FF5C5C"
 
         ax.plot(
             [i, i],
             [low_price, high_price],
-            color=color,
-            linewidth=1
+            color=candle_color,
+            linewidth=1.1
         )
 
         body_bottom = min(open_price, close_price)
         body_height = abs(close_price - open_price)
 
         if body_height == 0:
-            body_height = (high_price - low_price) * 0.01
+            body_height = max(
+                high_price - low_price,
+                abs(close_price) * 0.000001
+            ) * 0.02
 
         ax.add_patch(
             Rectangle(
                 (i - width / 2, body_bottom),
                 width,
                 body_height,
-                facecolor=color,
-                edgecolor=color
+                facecolor=candle_color,
+                edgecolor=candle_color,
+                linewidth=0.8
             )
         )
 
     close_series = data["Close"]
 
-    for period, color in [(9, "blue"), (21, "orange"), (50, "purple")]:
-        ema = close_series.ewm(span=period, adjust=False).mean()
+    ema_settings = [
+        (9, "#2196F3"),
+        (21, "#FF9800"),
+        (50, "#AB47BC"),
+    ]
+
+    for period, color in ema_settings:
+        ema = close_series.ewm(
+            span=period,
+            adjust=False
+        ).mean()
+
         ax.plot(
             range(len(data)),
             ema,
             label=f"EMA {period}",
-            linewidth=1.2,
+            linewidth=1.4,
             color=color
         )
 
+    last_x = len(data) - 1
     last_price = float(data["Close"].iloc[-1])
+    last_high = float(data["High"].iloc[-1])
+    last_low = float(data["Low"].iloc[-1])
+
+    price_range = float(
+        data["High"].max() - data["Low"].min()
+    )
+
+    marker_offset = max(
+        price_range * 0.07,
+        abs(last_price) * 0.0001
+    )
 
     if signal == "BUY":
-        arrow = "BUY ↑"
-        arrow_color = "green"
+        ax.annotate(
+            "BUY ↑",
+            xy=(last_x, last_low),
+            xytext=(last_x, last_low - marker_offset),
+            color="#20C997",
+            fontsize=12,
+            fontweight="bold",
+            ha="center",
+            arrowprops={
+                "arrowstyle": "->",
+                "color": "#20C997",
+                "lw": 2
+            }
+        )
+
     elif signal == "SELL":
-        arrow = "SELL ↓"
-        arrow_color = "red"
+        ax.annotate(
+            "SELL ↓",
+            xy=(last_x, last_high),
+            xytext=(last_x, last_high + marker_offset),
+            color="#FF5C5C",
+            fontsize=12,
+            fontweight="bold",
+            ha="center",
+            arrowprops={
+                "arrowstyle": "->",
+                "color": "#FF5C5C",
+                "lw": 2
+            }
+        )
+
     else:
-        arrow = "WAIT ⏸"
-        arrow_color = "orange"
+        ax.text(
+            0.98,
+            0.96,
+            "SIGNAL: WAIT",
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+            color="#FFC107",
+            fontsize=12,
+            fontweight="bold"
+        )
+
+    if levels:
+        level_settings = [
+            ("ENTRY", "entry", "#FFC107"),
+            ("STOP LOSS", "stop_loss", "#FF5C5C"),
+            ("TP1", "take_profit_1", "#20C997"),
+            ("TP2", "take_profit_2", "#20C997"),
+            ("TP3", "take_profit_3", "#20C997"),
+        ]
+
+        for label, key, color in level_settings:
+            value = levels.get(key)
+
+            if value is None:
+                continue
+
+            value = float(value)
+
+            ax.axhline(
+                value,
+                color=color,
+                linestyle="--",
+                linewidth=1,
+                alpha=0.85,
+                label=f"{label}: {_price(value, symbol)}"
+            )
+
+    tick_count = min(8, len(data))
+
+    tick_positions = [
+        int(i) for i in
+        __import__("numpy").linspace(
+            0,
+            len(data) - 1,
+            tick_count
+        )
+    ]
+
+    tick_labels = [
+        data.index[i].strftime("%d %H:%M")
+        for i in tick_positions
+    ]
+
+    ax.set_xticks(tick_positions)
+    ax.set_xticklabels(
+        tick_labels,
+        rotation=30,
+        ha="right",
+        color=text_color
+    )
+
+    candle_time = result["primary"]["candle_time"]
 
     ax.set_title(
         f"SEIRANBOT LIVE | {symbol} | {interval}\n"
-        f"{arrow} | Цена: {_price(last_price, symbol)}",
-        color=arrow_color,
-        fontsize=13
+        f"{signal} | Цена: {_price(last_price, symbol)} | "
+        f"{candle_time.strftime('%Y-%m-%d %H:%M')} UTC",
+        color=text_color,
+        fontsize=13,
+        fontweight="bold",
+        pad=16
     )
 
-    ax.set_ylabel("Цена")
-    ax.grid(True, alpha=0.25)
-    ax.legend(loc="upper left")
-    ax.set_xlim(-1, len(data))
+    ax.set_ylabel("Цена", color=text_color)
+    ax.tick_params(axis="y", colors=text_color)
+    ax.tick_params(axis="x", colors=text_color)
 
-    fig.autofmt_xdate()
+    ax.grid(
+        True,
+        color="#52616B",
+        alpha=0.3,
+        linestyle=":"
+    )
+
+    for spine in ax.spines.values():
+        spine.set_color("#52616B")
+
+    legend = ax.legend(
+        loc="upper left",
+        fontsize=8,
+        ncol=2,
+        facecolor="#1B2833",
+        edgecolor="#52616B"
+    )
+
+    for label in legend.get_texts():
+        label.set_color(text_color)
+
+    ax.set_xlim(-1, len(data) + 1)
+
     fig.tight_layout()
 
     image_buffer = io.BytesIO()
-    fig.savefig(image_buffer, format="png", dpi=130)
-    image_buffer.seek(0)
+
+    fig.savefig(
+        image_buffer,
+        format="png",
+        dpi=150,
+        bbox_inches="tight",
+        facecolor=fig.get_facecolor()
+    )
+
     plt.close(fig)
+    image_buffer.seek(0)
 
     return image_buffer
-
+        
 
 def _forex_market_is_open(now=None):
     now = now or datetime.now(timezone.utc)
