@@ -1099,8 +1099,8 @@ async def send_analysis(message, symbol: str, interval: str):
         await status.delete()
 
         await message.reply_photo(
-            photo=io.BytesIO(chart_image),
-            caption=caption
+    photo=chart_image,
+    caption=caption
         )
 
     except Exception as exc:
