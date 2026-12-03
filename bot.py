@@ -1208,14 +1208,14 @@ async def watch_job(context: ContextTypes.DEFAULT_TYPE):
                 )
                 sent_message = await context.bot.send_photo(
                     chat_id=chat_id,
-                    photo=io.BytesIO(chart_image),
+                    photo=chart_image,
                     caption=caption
                 )
                 data["message_id"] = sent_message.message_id
         else:
             sent_message = await context.bot.send_photo(
                 chat_id=chat_id,
-                photo=io.BytesIO(chart_image),
+                photo=chart_image,
                 caption=caption
             )
             data["message_id"] = sent_message.message_id
