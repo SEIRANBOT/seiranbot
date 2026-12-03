@@ -1511,18 +1511,16 @@ async def menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             analysis_result = await analyze_market(
                 symbol, interval, primary_data=data
             )
+            
             chart_image = await asyncio.to_thread(
-                build_candlestick_chart,
-                data,
-                symbol,
-                interval,
+                create_live_chart,
                 analysis_result
             )
 
             await status.delete()
 
             await message.reply_photo(
-                photo=io.BytesIO(chart_image),
+                photo=chart_image,
                 caption=(
                     f"🕯 SEIRANBOT — ЯПОНСКИЕ СВЕЧИ\n\n"
                     f"Пара: {symbol}\n"
