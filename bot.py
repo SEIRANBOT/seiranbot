@@ -35,7 +35,7 @@ TWELVE_DATA_API_KEY = os.getenv("TWELVE_DATA_API_KEY", "").strip()
 POLL_SECONDS = max(60, int(os.getenv("POLL_SECONDS", "60")))
 SCAN_LIMIT = max(1, min(2, int(os.getenv("SCAN_LIMIT", "2"))))
 MIN_SCORE = max(2, min(4, int(os.getenv("MIN_SCORE", "3"))))
-CACHE_TTL_SECONDS = max(15, int(os.getenv("CACHE_TTL_SECONDS", "120")))
+CACHE_TTL_SECONDS = max(10, int(os.getenv("CACHE_TTL_SECONDS", "20")))
 REQUEST_TIMEOUT = max(5, int(os.getenv("REQUEST_TIMEOUT", "20")))
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -196,7 +196,17 @@ async def get_market_data(symbol: str, interval: str) -> pd.DataFrame:
     key = (symbol, interval)
     now = time.monotonic()
     cached = _data_cache.get(key)
-    if cached and now - cached[0] < CACHE_TTL_SECONDS:
+    interval_cache_ttl = {
+        "1m": 15,
+        "5m": 30,
+        "15m": 60,
+        "30m": 90,
+        "1h": 180,
+        "4h": 300,
+        "1d": 600,
+    }.get(interval, CACHE_TTL_SECONDS)
+    cache_ttl = min(CACHE_TTL_SECONDS, interval_cache_ttl)
+    if cached and now - cached[0] < cache_ttl:
         return cached[1].copy()
 
     frame = await asyncio.to_thread(_fetch_twelve_data, symbol, interval)
@@ -613,17 +623,35 @@ def create_live_chart(result: dict) -> io.BytesIO:
         )
 
     else:
-        ax.text(
-            0.98,
-            0.96,
-            "SIGNAL: WAIT",
-            transform=ax.transAxes,
-            ha="right",
-            va="top",
-            color="#FFC107",
-            fontsize=12,
-            fontweight="bold"
-        )
+        direction = result.get("market_direction", "FLAT")
+        if direction == "DOWN":
+            ax.annotate(
+                "НАПРАВЛЕНИЕ ВНИЗ ↓\nWAIT — НЕ ВХОДИТЬ",
+                xy=(last_x, last_high),
+                xytext=(last_x, last_high + marker_offset),
+                color="#FFC107",
+                fontsize=10,
+                fontweight="bold",
+                ha="center",
+                arrowprops={"arrowstyle": "->", "color": "#FFC107", "lw": 2}
+            )
+        elif direction == "UP":
+            ax.annotate(
+                "НАПРАВЛЕНИЕ ВВЕРХ ↑\nWAIT — НЕ ВХОДИТЬ",
+                xy=(last_x, last_low),
+                xytext=(last_x, last_low - marker_offset),
+                color="#FFC107",
+                fontsize=10,
+                fontweight="bold",
+                ha="center",
+                arrowprops={"arrowstyle": "->", "color": "#FFC107", "lw": 2}
+            )
+        else:
+            ax.text(
+                0.98, 0.96, "НАПРАВЛЕНИЕ ↔\nWAIT — ПАУЗА",
+                transform=ax.transAxes, ha="right", va="top",
+                color="#FFC107", fontsize=10, fontweight="bold"
+            )
 
     if levels:
         level_settings = [
@@ -845,6 +873,25 @@ async def analyze_market(
 
     signal_time = datetime.now(timezone.utc)
     primary_signal = primary["technical"]["signal"]
+    primary_score = primary["technical"]["score"]
+    if primary_score > 0:
+        market_direction = "UP"
+        market_direction_text = "ВВЕРХ ↑"
+    elif primary_score < 0:
+        market_direction = "DOWN"
+        market_direction_text = "ВНИЗ ↓"
+    else:
+        market_direction = "FLAT"
+        market_direction_text = "БОКОВОЕ ДВИЖЕНИЕ ↔"
+
+    interval_seconds = {
+        "1m": 60, "5m": 300, "15m": 900, "30m": 1800,
+        "1h": 3600, "4h": 14400, "1d": 86400,
+    }.get(interval, 300)
+    next_check_time = datetime.fromtimestamp(
+        primary["candle_time"].timestamp() + interval_seconds,
+        tz=timezone.utc
+    )
     final_signal = primary_signal
     aligned = 0
     opposing = 0
@@ -890,6 +937,12 @@ async def analyze_market(
         "confirmations": confirmations,
         "confirmation_errors": errors,
         "final_signal": final_signal,
+        "market_direction": market_direction,
+        "market_direction_text": market_direction_text,
+        "next_check_time": next_check_time,
+        "entry_status": "ВХОД BUY" if final_signal == "BUY" else (
+            "ВХОД SELL" if final_signal == "SELL" else "ПАУЗА — ВХОД НЕ ПОДТВЕРЖДЁН"
+        ),
         "aligned": aligned,
         "opposing": opposing,
         "trade_levels": levels,
@@ -925,6 +978,9 @@ def format_market_message(result: dict) -> str:
         f"Время сигнала UTC: {result['signal_time'].strftime('%Y-%m-%d %H:%M:%S')}",
         f"Актуальность сигнала: {'АКТУАЛЕН' if result.get('freshness_status') == 'ДАННЫЕ АКТУАЛЬНЫ' else 'НЕАКТУАЛЕН — НЕ ИСПОЛЬЗОВАТЬ'}",
         f"{emoji} ИТОГОВЫЙ СИГНАЛ: {signal}",
+        f"Направление рынка: {result.get('market_direction_text', 'НЕ ОПРЕДЕЛЕНО')}",
+        f"Решение: {result.get('entry_status', 'ПАУЗА — ВХОД НЕ ПОДТВЕРЖДЁН')}",
+        f"Следующая проверка: после закрытия свечи около {result.get('next_check_time', result['signal_time']).strftime('%H:%M:%S')} UTC",
         f"Технический балл: {technical['score']} из 4",
         "",
         "📊 ИНДИКАТОРЫ",
