@@ -888,8 +888,11 @@ async def analyze_market(
         "1m": 60, "5m": 300, "15m": 900, "30m": 1800,
         "1h": 3600, "4h": 14400, "1d": 86400,
     }.get(interval, 300)
+    next_check_timestamp = (
+        int(signal_time.timestamp() // interval_seconds) + 1
+    ) * interval_seconds
     next_check_time = datetime.fromtimestamp(
-        primary["candle_time"].timestamp() + interval_seconds,
+        next_check_timestamp,
         tz=timezone.utc
     )
     final_signal = primary_signal
