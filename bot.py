@@ -1086,11 +1086,9 @@ async def send_analysis(message, symbol: str, interval: str):
         result = await analyze_market(symbol, interval)
         result = enforce_signal_freshness(result, interval)
 
+        
         chart_image = await asyncio.to_thread(
-            build_candlestick_chart,
-            result["primary"]["data"],
-            symbol,
-            interval,
+            create_live_chart,
             result
         )
 
