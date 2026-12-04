@@ -1047,11 +1047,11 @@ def format_chart_caption(result: dict) -> str:
     candle_time = primary["candle_time"].strftime("%Y-%m-%d %H:%M UTC")
 
     return (
-        f"🤖 SEIRANBOT LIVE | {symbol} | {interval}\\n"
-        f"Цена: {_price(indicators['price'], symbol)}\\n"
-        f"{emoji} Сигнал: {signal}\\n"
-        f"Направление: {direction}\\n"
-        f"Данные: {result.get('freshness_status', 'НЕ ПРОВЕРЕН')}\\n"
+        f"🤖 SEIRANBOT LIVE | {symbol} | {interval}\n"
+        f"Цена: {_price(indicators['price'], symbol)}\n"
+        f"{emoji} Сигнал: {signal}\n"
+        f"Направление: {direction}\n"
+        f"Данные: {result.get('freshness_status', 'НЕ ПРОВЕРЕН')}\n"
         f"Последняя свеча: {candle_time}"
     )
 
