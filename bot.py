@@ -1036,6 +1036,26 @@ def format_market_message(result: dict) -> str:
     return "\n".join(lines)
 
 
+def format_chart_caption(result: dict) -> str:
+    primary = result["primary"]
+    indicators = primary["indicators"]
+    symbol = primary["symbol"]
+    interval = primary["interval"]
+    signal = result["final_signal"]
+    emoji = {"BUY": "🟢", "SELL": "🔴", "WAIT": "🟡"}.get(signal, "⚪")
+    direction = result.get("market_direction_text", "НЕ ОПРЕДЕЛЕНО")
+    candle_time = primary["candle_time"].strftime("%Y-%m-%d %H:%M UTC")
+
+    return (
+        f"🤖 SEIRANBOT LIVE | {symbol} | {interval}\\n"
+        f"Цена: {_price(indicators['price'], symbol)}\\n"
+        f"{emoji} Сигнал: {signal}\\n"
+        f"Направление: {direction}\\n"
+        f"Данные: {result.get('freshness_status', 'НЕ ПРОВЕРЕН')}\\n"
+        f"Последняя свеча: {candle_time}"
+    )
+
+
 # ============================================================
 # TELEGRAM UI
 # ============================================================
@@ -1151,7 +1171,7 @@ async def send_analysis(message, symbol: str, interval: str):
             result
         )
 
-        caption = format_market_message(result)
+        caption = format_chart_caption(result)
 
         await status.delete()
 
@@ -1159,6 +1179,7 @@ async def send_analysis(message, symbol: str, interval: str):
             photo=chart_image,
             caption=caption
         )
+        await message.reply_text(format_market_message(result))
 
     except Exception as exc:
         logger.exception("Analysis failed for %s %s", symbol, interval)
@@ -1247,7 +1268,7 @@ async def watch_job(context: ContextTypes.DEFAULT_TYPE):
             result
         )
 
-        caption = format_market_message(result)
+        caption = format_chart_caption(result)
         message_id = data.get("message_id")
 
         if message_id:
